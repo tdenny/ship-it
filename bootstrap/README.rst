@@ -1,0 +1,148 @@
+=========
+Bootstrap
+=========
+
+Apply by hand, once, from a workstation with AWS credentials. After that,
+execute from CI.
+
+What is here
+============
+
+#. An S3 bucket that stores the OpenTofu state for every configuration in this
+   repository.
+#. The GitHub OIDC provider and the IAM role that CI assumes.
+
+Create the state bucket
+=======================
+
+Set the two values used by every command below. The region must match the one
+in ``backend.tf``.
+
+.. code-block:: bash
+
+   export AWS_REGION=us-east-2
+   export STATE_BUCKET="<< bucket name >>"
+
+Create the bucket. In ``us-east-1`` the location constraint must be left out;
+in every other region it is required.
+
+.. code-block:: bash
+
+   if [ "$AWS_REGION" = "us-east-1" ]; then
+     aws s3api create-bucket \
+       --bucket "$STATE_BUCKET" \
+       --region "$AWS_REGION"
+   else
+     aws s3api create-bucket \
+       --bucket "$STATE_BUCKET" \
+       --region "$AWS_REGION" \
+       --create-bucket-configuration "LocationConstraint=$AWS_REGION"
+   fi
+
+Block all public access:
+
+.. code-block:: bash
+
+   aws s3api put-public-access-block \
+     --bucket "$STATE_BUCKET" \
+     --public-access-block-configuration \
+       BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+Turn on versioning, so an earlier state can be recovered:
+
+.. code-block:: bash
+
+   aws s3api put-bucket-versioning \
+     --bucket "$STATE_BUCKET" \
+     --versioning-configuration Status=Enabled
+
+Turn on default encryption (SSE-S3):
+
+.. code-block:: bash
+
+   aws s3api put-bucket-encryption \
+     --bucket "$STATE_BUCKET" \
+     --server-side-encryption-configuration \
+       '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":true}]}'
+
+Refuse unencrypted transport:
+
+.. code-block:: bash
+
+   aws s3api put-bucket-policy --bucket "$STATE_BUCKET" --policy "$(cat <<EOF
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Sid": "DenyInsecureTransport",
+         "Effect": "Deny",
+         "Principal": "*",
+         "Action": "s3:*",
+         "Resource": [
+           "arn:aws:s3:::$STATE_BUCKET",
+           "arn:aws:s3:::$STATE_BUCKET/*"
+         ],
+         "Condition": {"Bool": {"aws:SecureTransport": "false"}}
+       }
+     ]
+   }
+   EOF
+   )"
+
+Versioning keeps every old copy of the state, which grows without limit.
+Expire the old copies after 90 days:
+
+.. code-block:: bash
+
+   aws s3api put-bucket-lifecycle-configuration \
+     --bucket "$STATE_BUCKET" \
+     --lifecycle-configuration '{
+       "Rules": [
+         {
+           "ID": "expire-old-state-versions",
+           "Status": "Enabled",
+           "Filter": {},
+           "NoncurrentVersionExpiration": {"NoncurrentDays": 90},
+           "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 7}
+         }
+       ]
+     }'
+
+Verify the result:
+
+.. code-block:: bash
+
+   aws s3api get-public-access-block --bucket "$STATE_BUCKET"
+   aws s3api get-bucket-versioning   --bucket "$STATE_BUCKET"
+   aws s3api get-bucket-encryption   --bucket "$STATE_BUCKET"
+
+Connect OpenTofu to the bucket
+==============================
+
+``backend.tf`` sets the region but leaves the bucket name out, since the name is
+kept secret. Pass it at init time:
+
+.. code-block:: bash
+
+   cd bootstrap
+   tofu init -backend-config="bucket=$STATE_BUCKET"
+
+Store the bucket name for CI
+============================
+
+Save the bucket name as a GitHub Actions secret:
+
+.. code-block:: bash
+
+   gh secret set TF_STATE_BUCKET --body "$STATE_BUCKET"
+
+Workflows pass it to ``tofu init`` the same way:
+
+.. code-block:: bash
+
+   tofu init -backend-config="bucket=${TF_STATE_BUCKET}"
+
+GitHub masks the secret in workflow logs, and it is not passed to workflows
+triggered from forks. Anything else in this repository that needs the bucket
+name, such as the IAM policy that lets CI read the state, must take it as an
+input variable instead of writing it in a ``.tf`` file.
