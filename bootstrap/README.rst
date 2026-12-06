@@ -10,7 +10,7 @@ What is here
 
 #. An S3 bucket that stores the OpenTofu state for every configuration in this
    repository.
-#. The GitHub OIDC provider and the IAM role that CI assumes.
+#. The GitHub OIDC provider and the IAM roles that CI assumes through it.
 
 Create the state bucket
 =======================
@@ -146,3 +146,26 @@ GitHub masks the secret in workflow logs, and it is not passed to workflows
 triggered from forks. Anything else in this repository that needs the bucket
 name, such as the IAM policy that lets CI read the state, must take it as an
 input variable instead of writing it in a ``.tf`` file.
+
+Create the CI roles
+===================
+
+Two roles trust only workflows in ``tdenny/ship-it``. ``gha-ship-it-plan`` is
+read-only and can be assumed from pull requests and ``main``.
+``gha-ship-it-apply`` can be assumed only from ``main``. Apply them by hand with
+admin credentials, so a pipeline run cannot change its own permissions:
+
+.. code-block:: bash
+
+   cd bootstrap
+   export TF_VAR_tf_state_bucket="$STATE_BUCKET"
+   tofu init -backend-config="bucket=$STATE_BUCKET"
+   tofu plan
+   tofu apply
+
+Save the role ARNs as GitHub Actions secrets:
+
+.. code-block:: bash
+
+   gh secret set AWS_PLAN_ROLE_ARN --body "$(tofu output -raw gha_plan_role_arn)"
+   gh secret set AWS_APPLY_ROLE_ARN --body "$(tofu output -raw gha_apply_role_arn)"
