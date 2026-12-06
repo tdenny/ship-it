@@ -4,6 +4,12 @@ variable "aws_region" {
   default     = "us-east-2"
 }
 
+variable "aws_account_id" {
+  description = "ID of the AWS account the app resources live in, used to scope the apply role's permissions."
+  type        = string
+  default     = "767397843367"
+}
+
 variable "github_repository" {
   description = "GitHub repository (owner/name) whose workflows may assume the CI roles."
   type        = string
