@@ -133,6 +133,21 @@ data "aws_iam_policy_document" "gha_apply" {
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = [local.app_state]
   }
+
+  # Reads come from the ReadOnlyAccess policy attached above.
+  statement {
+    sid = "GhaPrometheusDynamoDB"
+    actions = [
+      "dynamodb:CreateTable",
+      "dynamodb:DeleteTable",
+      "dynamodb:UpdateTable",
+      "dynamodb:UpdateContinuousBackups",
+      "dynamodb:UpdateTimeToLive",
+      "dynamodb:TagResource",
+      "dynamodb:UntagResource",
+    ]
+    resources = ["arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/gha-prometheus*"]
+  }
 }
 
 resource "aws_iam_role_policy" "gha_apply" {
