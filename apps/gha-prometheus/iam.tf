@@ -9,7 +9,7 @@ data "aws_iam_policy_document" "function_trust" {
   }
 }
 
-# Defined in bootstrap/. CI may create and change app roles only with it.
+# Defined in deployer/. CI may create and change app roles only with it.
 data "aws_iam_policy" "boundary" {
   name = "gha-ship-it-gha-prometheus-boundary"
 }

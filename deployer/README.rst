@@ -1,19 +1,31 @@
-=========
-Bootstrap
-=========
+========
+Deployer
+========
 
-Apply by hand, once, from a workstation with AWS credentials. After that,
-execute from CI.
+The identity and permissions of CI, which deploys everything under ``apps/``:
 
-What is here
-============
+- the GitHub OIDC provider;
+- the roles ``gha-ship-it-plan`` and ``gha-ship-it-apply``;
+- for each app, what the apply role may change and the permissions boundary
+  its roles must carry.
 
-#. An S3 bucket that stores the OpenTofu state for every configuration in this
-   repository.
-#. The GitHub OIDC provider and the IAM roles that CI assumes through it.
+Apply it by hand with admin credentials, never from CI, so a pipeline run
+cannot change its own permissions. Adding an app takes two pull requests: one
+here, applied by hand, then one under ``apps/`` that CI applies.
+
+.. code-block:: bash
+
+   cd deployer
+   export TF_VAR_tf_state_bucket="<< bucket name >>"
+   tofu init -backend-config="bucket=$TF_VAR_tf_state_bucket"
+   tofu plan
+   tofu apply
+
+First-time setup
+================
 
 Create the state bucket
-=======================
+-----------------------
 
 Set the two values used by every command below. The region must match the one
 in ``backend.tf``.
@@ -117,18 +129,18 @@ Verify the result:
    aws s3api get-bucket-encryption   --bucket "$STATE_BUCKET"
 
 Connect OpenTofu to the bucket
-==============================
+------------------------------
 
 ``backend.tf`` sets the region but leaves the bucket name out, since the name is
 kept secret. Pass it at init time:
 
 .. code-block:: bash
 
-   cd bootstrap
+   cd deployer
    tofu init -backend-config="bucket=$STATE_BUCKET"
 
 Store the bucket name for CI
-============================
+----------------------------
 
 Save the bucket name as a GitHub Actions secret:
 
@@ -148,22 +160,12 @@ name, such as the IAM policy that lets CI read the state, must take it as an
 input variable instead of writing it in a ``.tf`` file.
 
 Create the CI roles
-===================
+-------------------
 
-Two roles trust only workflows in ``tdenny/ship-it``. ``gha-ship-it-plan`` is
+Both roles trust only workflows in ``tdenny/ship-it``. ``gha-ship-it-plan`` is
 read-only and can be assumed from pull requests and ``main``.
-``gha-ship-it-apply`` can be assumed only from ``main``. Apply them by hand with
-admin credentials, so a pipeline run cannot change its own permissions:
-
-.. code-block:: bash
-
-   cd bootstrap
-   export TF_VAR_tf_state_bucket="$STATE_BUCKET"
-   tofu init -backend-config="bucket=$STATE_BUCKET"
-   tofu plan
-   tofu apply
-
-Save the role ARNs as GitHub Actions secrets:
+``gha-ship-it-apply`` can be assumed only from ``main``. Apply this directory
+as shown at the top, then save the role ARNs as GitHub Actions secrets:
 
 .. code-block:: bash
 
