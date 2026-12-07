@@ -149,25 +149,50 @@ data "aws_iam_policy_document" "gha_apply" {
     resources = ["arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/gha-prometheus*"]
   }
 
+  # Actions that cannot widen what a role may do.
   statement {
     sid = "GhaPrometheusIamRoles"
     actions = [
-      "iam:CreateRole",
       "iam:DeleteRole",
       "iam:UpdateRole",
       "iam:UpdateAssumeRolePolicy",
       "iam:TagRole",
       "iam:UntagRole",
-      "iam:PutRolePolicy",
-      "iam:DeleteRolePolicy",
     ]
     resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
   }
 
+  # Creating a role and changing its policies require the app's boundary: the
+  # one being set, or the one the role already has. Setting that boundary on a
+  # role is allowed; removing it (DeleteRolePermissionsBoundary) is not.
+  statement {
+    sid = "GhaPrometheusIamBounded"
+    actions = [
+      "iam:CreateRole",
+      "iam:PutRolePermissionsBoundary",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+      "iam:DetachRolePolicy",
+    ]
+    resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.gha_prometheus_boundary.arn]
+    }
+  }
+
   statement {
     sid       = "GhaPrometheusIamAttach"
-    actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
+    actions   = ["iam:AttachRolePolicy"]
     resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PermissionsBoundary"
+      values   = [aws_iam_policy.gha_prometheus_boundary.arn]
+    }
 
     condition {
       test     = "ArnEquals"
