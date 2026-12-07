@@ -23,9 +23,10 @@ Layout
    One directory per deployed application. Each is its own root module with its
    own state, so a plan only touches one application.
 
-``bootstrap/``
-   The few resources that must exist before anything else can be managed: the
-   remote state storage and the OIDC role that CI assumes. Applied by hand, once.
+``deployer/``
+   The identity and permissions of CI: the OIDC provider, the plan and apply
+   roles, and what each app lets them change. Applied by hand, so CI cannot
+   change its own permissions.
 
 ``.github/workflows/``
    Plan, apply and drift detection workflows.
