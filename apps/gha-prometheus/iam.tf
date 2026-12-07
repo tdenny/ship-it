@@ -9,9 +9,15 @@ data "aws_iam_policy_document" "function_trust" {
   }
 }
 
+# Defined in bootstrap/. CI may create and change app roles only with it.
+data "aws_iam_policy" "boundary" {
+  name = "gha-ship-it-gha-prometheus-boundary"
+}
+
 resource "aws_iam_role" "function" {
-  name               = "gha-prometheus-lambda"
-  assume_role_policy = data.aws_iam_policy_document.function_trust.json
+  name                 = "gha-prometheus-lambda"
+  assume_role_policy   = data.aws_iam_policy_document.function_trust.json
+  permissions_boundary = data.aws_iam_policy.boundary.arn
 }
 
 resource "aws_iam_role_policy_attachment" "function_logs" {
