@@ -148,6 +148,48 @@ data "aws_iam_policy_document" "gha_apply" {
     ]
     resources = ["arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/gha-prometheus*"]
   }
+
+  statement {
+    sid = "GhaPrometheusIamRoles"
+    actions = [
+      "iam:CreateRole",
+      "iam:DeleteRole",
+      "iam:UpdateRole",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:TagRole",
+      "iam:UntagRole",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+    ]
+    resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
+  }
+
+  statement {
+    sid       = "GhaPrometheusIamAttach"
+    actions   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
+    resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "iam:PolicyARN"
+      values   = ["arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
+    }
+  }
+
+  statement {
+    sid = "GhaPrometheusLogs"
+    actions = [
+      "logs:CreateLogGroup",
+      "logs:DeleteLogGroup",
+      "logs:PutRetentionPolicy",
+      "logs:DeleteRetentionPolicy",
+      "logs:TagResource",
+      "logs:UntagResource",
+      "logs:TagLogGroup",
+      "logs:UntagLogGroup",
+    ]
+    resources = ["arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/gha-prometheus*"]
+  }
 }
 
 resource "aws_iam_role_policy" "gha_apply" {
