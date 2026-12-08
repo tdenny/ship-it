@@ -6,8 +6,9 @@
 # Only workflows in the repository named by var.github_repository can assume them.
 #
 # These roles are applied by hand with admin credentials, never through CI, so a
-# pipeline run cannot edit its own permissions. The apply role starts with access
-# to state only; each app adds the permissions it needs to the apply policy below.
+# pipeline run cannot edit its own permissions. The apply role's policy here
+# grants access to app state only; each app's file (<app>.tf) adds the app's
+# permissions as a separate inline policy.
 
 locals {
   state_bucket = "arn:aws:s3:::${var.tf_state_bucket}"
@@ -132,88 +133,6 @@ data "aws_iam_policy_document" "gha_apply" {
     sid       = "OpenTofuStateObjects"
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
     resources = [local.app_state]
-  }
-
-  # Reads come from the ReadOnlyAccess policy attached above.
-  statement {
-    sid = "GhaPrometheusDynamoDB"
-    actions = [
-      "dynamodb:CreateTable",
-      "dynamodb:DeleteTable",
-      "dynamodb:UpdateTable",
-      "dynamodb:UpdateContinuousBackups",
-      "dynamodb:UpdateTimeToLive",
-      "dynamodb:TagResource",
-      "dynamodb:UntagResource",
-    ]
-    resources = ["arn:aws:dynamodb:${var.aws_region}:${var.aws_account_id}:table/gha-prometheus*"]
-  }
-
-  # Actions that cannot widen what a role may do.
-  statement {
-    sid = "GhaPrometheusIamRoles"
-    actions = [
-      "iam:DeleteRole",
-      "iam:UpdateRole",
-      "iam:UpdateAssumeRolePolicy",
-      "iam:TagRole",
-      "iam:UntagRole",
-    ]
-    resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
-  }
-
-  # Creating a role and changing its policies require the app's boundary: the
-  # one being set, or the one the role already has. Setting that boundary on a
-  # role is allowed; removing it (DeleteRolePermissionsBoundary) is not.
-  statement {
-    sid = "GhaPrometheusIamBounded"
-    actions = [
-      "iam:CreateRole",
-      "iam:PutRolePermissionsBoundary",
-      "iam:PutRolePolicy",
-      "iam:DeleteRolePolicy",
-      "iam:DetachRolePolicy",
-    ]
-    resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "iam:PermissionsBoundary"
-      values   = [aws_iam_policy.gha_prometheus_boundary.arn]
-    }
-  }
-
-  statement {
-    sid       = "GhaPrometheusIamAttach"
-    actions   = ["iam:AttachRolePolicy"]
-    resources = ["arn:aws:iam::${var.aws_account_id}:role/gha-prometheus*"]
-
-    condition {
-      test     = "StringEquals"
-      variable = "iam:PermissionsBoundary"
-      values   = [aws_iam_policy.gha_prometheus_boundary.arn]
-    }
-
-    condition {
-      test     = "ArnEquals"
-      variable = "iam:PolicyARN"
-      values   = ["arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"]
-    }
-  }
-
-  statement {
-    sid = "GhaPrometheusLogs"
-    actions = [
-      "logs:CreateLogGroup",
-      "logs:DeleteLogGroup",
-      "logs:PutRetentionPolicy",
-      "logs:DeleteRetentionPolicy",
-      "logs:TagResource",
-      "logs:UntagResource",
-      "logs:TagLogGroup",
-      "logs:UntagLogGroup",
-    ]
-    resources = ["arn:aws:logs:${var.aws_region}:${var.aws_account_id}:log-group:/aws/lambda/gha-prometheus*"]
   }
 }
 

@@ -6,8 +6,8 @@ The identity and permissions of CI, which deploys everything under ``apps/``:
 
 - the GitHub OIDC provider;
 - the roles ``gha-ship-it-plan`` and ``gha-ship-it-apply``;
-- for each app, what the apply role may change and the permissions boundary
-  its roles must carry.
+- for each app, in ``<app>.tf``, what the apply role may change and the
+  permissions boundary its roles must carry.
 
 Apply it by hand with admin credentials, never from CI, so a pipeline run
 cannot change its own permissions. Adding an app takes two pull requests: one
