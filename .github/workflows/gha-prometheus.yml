@@ -130,3 +130,21 @@ jobs:
       # Apply the exact plan that was just produced, not a fresh one.
       - name: Apply
         run: tofu apply -no-color -lock-timeout=5m tfplan
+
+      - uses: imjasonh/setup-crane@v0.7
+        with:
+          version: v0.22.1
+
+      - name: Copy image to ECR
+        run: |
+          tag="$(cat image-tag)"
+          repo="$(tofu output -raw ecr_repository_url)"
+          if aws ecr describe-images --repository-name "${repo#*/}" \
+              --image-ids imageTag="$tag" >/dev/null 2>&1; then
+            echo "$repo:$tag is already in ECR"
+            exit 0
+          fi
+          aws ecr get-login-password | crane auth login "${repo%%/*}" -u AWS --password-stdin
+          crane copy "$IMAGE:$tag" "$repo:$tag"
+        env:
+          IMAGE: ghcr.io/tdenny/gha_prometheus
