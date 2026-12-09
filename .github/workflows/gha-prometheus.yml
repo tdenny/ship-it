@@ -88,9 +88,45 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  image:
+    name: "Publish image to ECR"
+    needs: lint
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SOURCE_IMAGE: ghcr.io/tdenny/gha_prometheus
+      # Created by tofu in ecr.tf, so it must already be applied.
+      ECR_REPOSITORY: gha-prometheus
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: imjasonh/setup-crane@v0.7
+        with:
+          version: v0.22.1
+
+      - name: Copy image to ECR
+        run: |
+          tag="$(cat image-tag)"
+          registry="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          if aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+              --image-ids imageTag="$tag" >/dev/null 2>&1; then
+            echo "$registry/$ECR_REPOSITORY:$tag is already in ECR"
+            exit 0
+          fi
+          aws ecr get-login-password | crane auth login "$registry" -u AWS --password-stdin
+          crane copy "$SOURCE_IMAGE:$tag" "$registry/$ECR_REPOSITORY:$tag"
+
   apply:
     name: "Apply"
-    needs: lint
+    needs: [lint, image]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
@@ -130,21 +166,3 @@ jobs:
       # Apply the exact plan that was just produced, not a fresh one.
       - name: Apply
         run: tofu apply -no-color -lock-timeout=5m tfplan
-
-      - uses: imjasonh/setup-crane@v0.7
-        with:
-          version: v0.22.1
-
-      - name: Copy image to ECR
-        run: |
-          tag="$(cat image-tag)"
-          repo="$(tofu output -raw ecr_repository_url)"
-          if aws ecr describe-images --repository-name "${repo#*/}" \
-              --image-ids imageTag="$tag" >/dev/null 2>&1; then
-            echo "$repo:$tag is already in ECR"
-            exit 0
-          fi
-          aws ecr get-login-password | crane auth login "${repo%%/*}" -u AWS --password-stdin
-          crane copy "$IMAGE:$tag" "$repo:$tag"
-        env:
-          IMAGE: ghcr.io/tdenny/gha_prometheus
