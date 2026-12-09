@@ -15,8 +15,6 @@ resource "aws_lambda_function" "app" {
   timeout     = 9
   memory_size = 512
 
-  reserved_concurrent_executions = 10
-
   environment {
     variables = {
       GHA_PROMETHEUS_STORE          = "dynamodb"
