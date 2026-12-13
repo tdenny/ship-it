@@ -32,3 +32,13 @@ variable "tf_state_bucket" {
   description = "Name of the S3 bucket holding OpenTofu state. Kept secret, so it has no default."
   type        = string
 }
+
+variable "ranchhand_admin_role_arn" {
+  description = "ARN of the role in the ranchhand AWS account that this directory assumes to manage the ranchhand deploy role."
+  type        = string
+}
+
+variable "ranchhand_github_sub" {
+  description = "OIDC subject prefix (repo:owner@id/repo@id) that the ranchhand deploy role currently trusts."
+  type        = string
+}
