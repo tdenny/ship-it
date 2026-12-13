@@ -1,9 +1,7 @@
 # The role that deploys the ranchhand frontend, in the ranchhand AWS account.
 #
-# It was created by ranchhand's own OpenTofu and is imported here. It can only
-# write files into the frontend bucket; it cannot change infrastructure.
-#
-# Its trust policy still names ranchhand's repository, as it was imported.
+# It can only write files into the frontend bucket; it cannot change
+# infrastructure.
 
 locals {
   ranchhand_account_id    = split(":", var.ranchhand_admin_role_arn)[4]
@@ -36,7 +34,7 @@ data "aws_iam_policy_document" "ranchhand_web_deploy_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["${var.ranchhand_github_sub}:ref:refs/heads/main"]
+      values   = ["${local.github_sub}:ref:refs/heads/main"]
     }
   }
 }

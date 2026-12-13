@@ -20,7 +20,6 @@ here, applied by hand, then one under ``apps/`` that CI applies.
    cd deployer
    export TF_VAR_tf_state_bucket="<< bucket name >>"
    export TF_VAR_ranchhand_admin_role_arn="<< role in the ranchhand account >>"
-   export TF_VAR_ranchhand_github_sub="<< repo:owner@id/repo@id the role trusts >>"
    tofu init -backend-config="bucket=$TF_VAR_tf_state_bucket"
    tofu plan
    tofu apply
