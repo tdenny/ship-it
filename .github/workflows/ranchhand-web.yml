@@ -1,0 +1,77 @@
+name: "ranchhand-web"
+
+on:
+  pull_request:
+    paths:
+      - "apps/ranchhand/**"
+      - ".github/workflows/ranchhand-web.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/ranchhand/**"
+      - ".github/workflows/ranchhand-web.yml"
+  workflow_dispatch:
+
+env:
+  AWS_REGION: us-east-2
+
+concurrency:
+  group: ranchhand-web-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: "Verify release"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download and check the pinned release
+        run: apps/ranchhand/fetch-web.sh "$RUNNER_TEMP/site"
+
+  deploy:
+    name: "Deploy to S3"
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      BUCKET: ${{ vars.RANCHHAND_WEB_BUCKET }}
+      API_BASE_URL: ${{ vars.RANCHHAND_API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download and check the pinned release
+        run: apps/ranchhand/fetch-web.sh "$RUNNER_TEMP/site"
+
+      # The release has no js/config.js: the deploy supplies the API address.
+      - name: Write js/config.js
+        run: |
+          if [[ ! "$API_BASE_URL" =~ ^https://[A-Za-z0-9./:_-]+$ ]]; then
+            echo "RANCHHAND_API_BASE_URL must be an https URL" >&2
+            exit 1
+          fi
+          printf 'export const API_BASE_URL = "%s";\n' "$API_BASE_URL" \
+            > "$RUNNER_TEMP/site/js/config.js"
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.RANCHHAND_WEB_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Upload everything first, then delete what the release no longer has, so
+      # the site is never missing a file mid-deploy. cp, not sync, does the
+      # upload: sync skips a file of the same size that looks older in S3, which
+      # a rollback to an earlier release would hit. S3 content types come from
+      # file extensions, which may not cover .mjs, so those are set explicitly.
+      - name: Upload
+        run: |
+          aws s3 cp --recursive --exclude '*.mjs' "$RUNNER_TEMP/site" "s3://$BUCKET"
+          aws s3 cp --recursive --exclude '*' --include '*.mjs' \
+            --content-type text/javascript "$RUNNER_TEMP/site" "s3://$BUCKET"
+          aws s3 sync --delete "$RUNNER_TEMP/site" "s3://$BUCKET"
