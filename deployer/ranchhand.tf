@@ -6,7 +6,7 @@
 #   gha-ranchhand-frontend-deploy - writes the frontend's files into its bucket;
 #                                   assumable by this repository's main branch
 #                                   through GitHub OIDC. It was created by
-#                                   ranchhand's own OpenTofu and is imported.
+#                                   ranchhand's own OpenTofu and was imported here.
 #   gha-ship-it-ranchhand-plan    - read-only, for apps/ranchhand/ plans;
 #                                   assumable only by gha-ship-it-plan
 #   gha-ship-it-ranchhand-apply   - changes the frontend bucket's configuration;
@@ -22,9 +22,8 @@
 # policy for public reads is added by hand.
 
 locals {
-  ranchhand_account_id    = split(":", var.ranchhand_admin_role_arn)[4]
-  ranchhand_bucket        = "ranchhand-frontend-${local.ranchhand_account_id}"
-  ranchhand_oidc_provider = "arn:aws:iam::${local.ranchhand_account_id}:oidc-provider/token.actions.githubusercontent.com"
+  ranchhand_account_id = split(":", var.ranchhand_admin_role_arn)[4]
+  ranchhand_bucket     = "ranchhand-frontend-${local.ranchhand_account_id}"
 }
 
 # --- web deploy role ---
@@ -85,24 +84,6 @@ resource "aws_iam_role_policy" "ranchhand_web_deploy" {
   name   = "frontend-deploy"
   role   = aws_iam_role.ranchhand_web_deploy.id
   policy = data.aws_iam_policy_document.ranchhand_web_deploy.json
-}
-
-import {
-  provider = aws.ranchhand
-  to       = aws_iam_openid_connect_provider.ranchhand_github
-  id       = local.ranchhand_oidc_provider
-}
-
-import {
-  provider = aws.ranchhand
-  to       = aws_iam_role.ranchhand_web_deploy
-  id       = "gha-ranchhand-frontend-deploy"
-}
-
-import {
-  provider = aws.ranchhand
-  to       = aws_iam_role_policy.ranchhand_web_deploy
-  id       = "gha-ranchhand-frontend-deploy:frontend-deploy"
 }
 
 # --- CI roles ---
