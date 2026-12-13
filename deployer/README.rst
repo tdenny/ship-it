@@ -8,8 +8,9 @@ The identity and permissions of CI, which deploys everything under ``apps/``:
 - the roles ``gha-ship-it-plan`` and ``gha-ship-it-apply``;
 - for each app, in ``<app>.tf``, what the apply role may change and the
   permissions boundary its roles must carry;
-- the role that deploys the ranchhand frontend, in the ranchhand AWS account
-  (``ranchhand-web.tf``).
+- in ``ranchhand.tf``, the roles in the ranchhand AWS account: the one that
+  deploys the frontend, and the plan and apply roles for ``apps/ranchhand/``
+  that the ship-it CI roles assume.
 
 Apply it by hand with admin credentials, never from CI, so a pipeline run
 cannot change its own permissions. Adding an app takes two pull requests: one

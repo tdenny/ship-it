@@ -12,3 +12,13 @@ output "ranchhand_web_deploy_role_arn" {
   description = "Role for the ranchhand web deploy job."
   value       = aws_iam_role.ranchhand_web_deploy.arn
 }
+
+output "ranchhand_plan_role_arn" {
+  description = "Role in the ranchhand account for the apps/ranchhand plan."
+  value       = aws_iam_role.ranchhand_plan.arn
+}
+
+output "ranchhand_apply_role_arn" {
+  description = "Role in the ranchhand account for the apps/ranchhand apply."
+  value       = aws_iam_role.ranchhand_apply.arn
+}
