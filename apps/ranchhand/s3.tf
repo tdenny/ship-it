@@ -3,21 +3,6 @@ locals {
   frontend_bucket = "ranchhand-frontend-${local.account_id}"
 }
 
-import {
-  to = aws_s3_bucket.frontend
-  id = local.frontend_bucket
-}
-
-import {
-  to = aws_s3_bucket_public_access_block.frontend
-  id = local.frontend_bucket
-}
-
-import {
-  to = aws_s3_bucket_website_configuration.frontend
-  id = local.frontend_bucket
-}
-
 resource "aws_s3_bucket" "frontend" {
   bucket = local.frontend_bucket
 }
