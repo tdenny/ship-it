@@ -1,0 +1,20 @@
+# Local state and provider caches
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+
+# Saved plans may contain secrets
+*.tfplan
+
+# Variable files that hold real values
+*.tfvars
+*.tfvars.json
+!*.auto.tfvars.example
+
+# Local overrides
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
