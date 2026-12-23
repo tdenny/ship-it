@@ -15,7 +15,7 @@ the release no longer has. A pull request only downloads and checks the release.
 Rolling back is the same change to an earlier version.
 
 The deploy assumes IAM Role ``gha-ranchhand-frontend-deploy``, which is defined
-in ``deployer/ranchhand.tf`` and can only write to the bucket.
+in ``deployer/ranchhand-web.tf`` and can only write to the bucket.
 
 Secrets
 =======
