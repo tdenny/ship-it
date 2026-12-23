@@ -7,7 +7,7 @@
 #                                   assumable by this repository's main branch
 #                                   through GitHub OIDC. It was created by
 #                                   ranchhand's own OpenTofu and was imported here.
-#   gha-ship-it-ranchhand-plan    - read-only, for apps/ranchhand/ plans;
+#   gha-ship-it-ranchhand-plan    - read-only, for apps/ranchhand-web/ plans;
 #                                   assumable only by gha-ship-it-plan
 #   gha-ship-it-ranchhand-apply   - changes the frontend bucket's configuration;
 #                                   assumable only by gha-ship-it-apply
