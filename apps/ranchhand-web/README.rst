@@ -1,6 +1,6 @@
-==========
-ranchhand
-==========
+===============
+ranchhand-web
+===============
 
 Deploys the `ranchhand-dev/web <https://github.com/ranchhand-dev/web>`_ frontend
 to the ranchhand AWS account's frontend bucket. One workflow,
