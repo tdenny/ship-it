@@ -3,13 +3,13 @@ name: "ranchhand-web"
 on:
   pull_request:
     paths:
-      - "apps/ranchhand/**"
+      - "apps/ranchhand-web/**"
       - ".github/workflows/ranchhand-web.yml"
   push:
     branches:
       - main
     paths:
-      - "apps/ranchhand/**"
+      - "apps/ranchhand-web/**"
       - ".github/workflows/ranchhand-web.yml"
   workflow_dispatch:
 
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/ranchhand
+        working-directory: apps/ranchhand-web
     steps:
       - uses: actions/checkout@v7
 
@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/ranchhand
+        working-directory: apps/ranchhand-web
     permissions:
       contents: read
       id-token: write
@@ -102,7 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/ranchhand
+        working-directory: apps/ranchhand-web
     permissions:
       contents: read
       id-token: write
@@ -152,7 +152,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Download and check the pinned release
-        run: apps/ranchhand/fetch-web.sh "$RUNNER_TEMP/site"
+        run: apps/ranchhand-web/fetch-web.sh "$RUNNER_TEMP/site"
 
   deploy:
     name: "Deploy web to S3"
@@ -169,7 +169,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Download and check the pinned release
-        run: apps/ranchhand/fetch-web.sh "$RUNNER_TEMP/site"
+        run: apps/ranchhand-web/fetch-web.sh "$RUNNER_TEMP/site"
 
       # The release has no js/config.js: the deploy supplies the API address.
       - name: Write js/config.js

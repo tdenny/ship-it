@@ -9,7 +9,7 @@ The identity and permissions of CI, which deploys everything under ``apps/``:
 - for each app, in ``<app>.tf``, what the apply role may change and the
   permissions boundary its roles must carry;
 - in ``ranchhand.tf``, the roles in the ranchhand AWS account: the one that
-  deploys the frontend, and the plan and apply roles for ``apps/ranchhand/``
+  deploys the frontend, and the plan and apply roles for ``apps/ranchhand-web/``
   that the ship-it CI roles assume.
 
 Apply it by hand with admin credentials, never from CI, so a pipeline run
