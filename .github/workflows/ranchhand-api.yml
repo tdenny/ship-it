@@ -1,0 +1,194 @@
+name: "ranchhand-api"
+
+on:
+  pull_request:
+    paths:
+      - "apps/ranchhand-api/**"
+      - ".github/workflows/ranchhand-api.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/ranchhand-api/**"
+      - ".github/workflows/ranchhand-api.yml"
+  workflow_dispatch:
+
+env:
+  AWS_REGION: us-east-2
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TOFU_VERSION: 1.13.11
+  TF_VAR_frontend_origin: ${{ vars.FRONTEND_ORIGIN }}
+  TF_VAR_grafana_otlp_endpoint: ${{ vars.GRAFANA_OTLP_ENDPOINT }}
+  TF_VAR_grafana_instance_id: ${{ vars.GRAFANA_INSTANCE_ID }}
+  TF_VAR_grafana_loki_endpoint: ${{ vars.GRAFANA_LOKI_ENDPOINT }}
+  TF_VAR_grafana_loki_user: ${{ vars.GRAFANA_LOKI_USER }}
+  # Prebuilt x86_64 release zip; bump both together.
+  LAMBDA_PROMTAIL_VERSION: v1.0.3
+  LAMBDA_PROMTAIL_SHA256: 16c9f3d919841acdc81cffe6bbab304af4d58b61b38d3d073e831212fa52fa22
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ranchhand-api-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  lint:
+    name: "Lint"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ranchhand-api
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+
+      - name: Format check
+        run: tofu fmt -check -recursive
+
+      - name: Validate
+        run: |
+          tofu init -backend=false
+          tofu validate
+
+  plan:
+    name: "Plan"
+    needs: lint
+    # Fork PRs do not get an OIDC token, so skip them.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ranchhand-api
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the API release
+        run: $GITHUB_WORKSPACE/apps/ranchhand-api/fetch-api.sh .build
+
+      - name: Cache lambda-promtail
+        id: promtail-cache
+        uses: actions/cache@v6
+        with:
+          path: apps/ranchhand-api/.build/lambda-promtail.zip
+          key: lambda-promtail-${{ env.LAMBDA_PROMTAIL_VERSION }}-${{ env.LAMBDA_PROMTAIL_SHA256 }}
+
+      - name: Download lambda-promtail
+        if: steps.promtail-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .build
+          curl --fail --silent --show-error --location \
+               --output .build/lambda-promtail.zip \
+               "https://github.com/grafana/lambda-promtail/releases/download/${LAMBDA_PROMTAIL_VERSION}/lambda-promtail-${LAMBDA_PROMTAIL_VERSION}.zip"
+
+      - name: Verify lambda-promtail
+        run: echo "${LAMBDA_PROMTAIL_SHA256}  .build/lambda-promtail.zip" | sha256sum --check
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+
+      - name: Init
+        run: tofu init -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+
+      - name: Plan
+        run: |
+          set -o pipefail
+          tofu plan -no-color -lock-timeout=5m | tee plan.txt
+        env:
+          TF_VAR_ranchhand_role_arn: ${{ secrets.RANCHHAND_API_PLAN_ROLE_ARN }}
+
+      - name: Add plan to job summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### OpenTofu plan'
+            echo '```'
+            tail -c 60000 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    name: "Apply"
+    needs: lint
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/ranchhand-api
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the API release
+        run: $GITHUB_WORKSPACE/apps/ranchhand-api/fetch-api.sh .build
+
+      - name: Cache lambda-promtail
+        id: promtail-cache
+        uses: actions/cache@v6
+        with:
+          path: apps/ranchhand-api/.build/lambda-promtail.zip
+          key: lambda-promtail-${{ env.LAMBDA_PROMTAIL_VERSION }}-${{ env.LAMBDA_PROMTAIL_SHA256 }}
+
+      - name: Download lambda-promtail
+        if: steps.promtail-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .build
+          curl --fail --silent --show-error --location \
+               --output .build/lambda-promtail.zip \
+               "https://github.com/grafana/lambda-promtail/releases/download/${LAMBDA_PROMTAIL_VERSION}/lambda-promtail-${LAMBDA_PROMTAIL_VERSION}.zip"
+
+      - name: Verify lambda-promtail
+        run: echo "${LAMBDA_PROMTAIL_SHA256}  .build/lambda-promtail.zip" | sha256sum --check
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_APPLY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tofu_wrapper: false
+
+      - name: Init
+        run: tofu init -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+
+      - name: Plan
+        run: |
+          set -o pipefail
+          tofu plan -no-color -lock-timeout=5m -out=tfplan | tee plan.txt
+        env:
+          TF_VAR_ranchhand_role_arn: ${{ secrets.RANCHHAND_API_APPLY_ROLE_ARN }}
+
+      - name: Add plan to job summary
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo '### OpenTofu plan'
+            echo '```'
+            tail -c 60000 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Apply the exact plan that was just produced, not a fresh one.
+      - name: Apply
+        run: tofu apply -no-color -lock-timeout=5m tfplan
