@@ -11,7 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 curl -fsSL --retry 3 -o "$work/ranchhand-api.zip" \
-  "https://github.com/tdenny/ranchhand/releases/download/$version/ranchhand-api.zip"
+  "https://github.com/ranchhand-dev/api/releases/download/$version/ranchhand-api.zip"
 (cd "$work" && sha256sum --check --strict "$here/api.sha256")
 
 mkdir -p "$dest"
