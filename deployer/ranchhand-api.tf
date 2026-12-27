@@ -155,6 +155,18 @@ data "aws_iam_policy_document" "ranchhand_api_apply" {
     resources = ["arn:aws:apigateway:${var.aws_region}::/*"]
   }
 
+  statement {
+    sid       = "CognitoUserPools"
+    actions   = ["cognito-idp:*"]
+    resources = ["arn:aws:cognito-idp:${var.aws_region}:${local.ranchhand_account_id}:userpool/*"]
+  }
+
+  statement {
+    sid       = "CognitoCreateUserPool"
+    actions   = ["cognito-idp:CreateUserPool"]
+    resources = ["*"]
+  }
+
   # Actions that cannot widen what a role may do.
   statement {
     sid = "IamRoles"
