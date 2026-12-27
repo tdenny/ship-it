@@ -76,3 +76,17 @@ plan locally, fetch it and the API release yourself:
 To ship another log group (for example the application's), add a subscription
 filter in ``promtail.tf`` and a matching rule in ``RELABEL_CONFIGS``. Never
 subscribe lambda-promtail's own log group to itself.
+
+Cognito
+=======
+
+Create a user with the pool ID from the ``cognito_user_pool_id`` output:
+
+.. code-block:: bash
+
+   aws cognito-idp admin-create-user \
+     --user-pool-id <cognito_user_pool_id> \
+     --username user@example.com \
+     --user-attributes Name=email,Value=user@example.com Name=email_verified,Value=true
+
+Cognito's emailed temporary password must be changed at first sign-in.
